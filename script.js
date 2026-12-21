@@ -92,7 +92,99 @@ let searchTimer = null;
 let requestId = 0; // guards against out-of-order responses
 let audiusHostPromise = null;
 
-const likes = new Set(JSON.parse(localStorage.getItem("mmp-likes") || "[]"));
+
+/* ---------------------------------------------------------- safe storage */
+/* localStorage can throw (file://, private mode, blocked cookies, quota).
+   Never let it kill the whole script: every access goes through here. */
+const storage = {
+  get(key) {
+    try { return window.localStorage.getItem(key); } catch { return null; }
+  },
+  set(key, value) {
+    try { window.localStorage.setItem(key, value); } catch { /* ignore */ }
+  },
+};
+
+/* Embedded copy of data.json. fetch("./data.json") fails on file:// and in
+   some in-app browsers; the local playlist must still show up. */
+const EMBEDDED_LOCAL_TRACKS = [
+  {
+    "id": 0,
+    "track": "Ghale",
+    "artist": "Mehrad Hidden",
+    "duration": "5:39",
+    "src": "./music/01Ghale.mp3",
+    "cover": "./img/toonel2.jpg"
+  },
+  {
+    "id": 1,
+    "track": "Kaj",
+    "artist": "Mehrad Hidden",
+    "duration": "3:53",
+    "src": "./music/02Kaj.mp3",
+    "cover": "./img/zoozanaghe.jpg"
+  },
+  {
+    "id": 2,
+    "track": "Farmoon",
+    "artist": "Mehrad Hidden",
+    "duration": "7:49",
+    "src": "./music/03Farmoon.mp3",
+    "cover": "./img/toonel.jpg"
+  },
+  {
+    "id": 3,
+    "track": "Raftam Too Delesh",
+    "artist": "Mehrad Hidden",
+    "duration": "3:36",
+    "src": "./music/04Raftam Too Delesh.mp3",
+    "cover": "./img/zoozanaghe.jpg"
+  },
+  {
+    "id": 4,
+    "track": "Kafi Nist",
+    "artist": "Mehrad Hidden",
+    "duration": "3:34",
+    "src": "./music/05Kaafi Nist.mp3",
+    "cover": "./img/bozorg.jpg"
+  },
+  {
+    "id": 5,
+    "track": "Sabok",
+    "artist": "Mehrad Hidden",
+    "duration": "5:00",
+    "src": "./music/06Sabok.mp3",
+    "cover": "./img/toonel2.jpg"
+  },
+  {
+    "id": 6,
+    "track": "Yeki Dige",
+    "artist": "Mehrad Hidden",
+    "duration": "4:32",
+    "src": "./music/07Yeki Dige.mp3",
+    "cover": "./img/bozorg.jpg"
+  }
+];
+
+function toLocalTrack(t) {
+  return {
+    title: t.track,
+    artist: t.artist,
+    cover: t.cover,
+    src: t.src,
+    duration: t.duration,
+    source: "local",
+  };
+}
+
+const likes = (() => {
+  try {
+    const parsed = JSON.parse(storage.get("mmp-likes") || "[]");
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+})();
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -390,14 +482,14 @@ function toggleLike() {
   const liked = !likes.has(currentTrack.src);
   if (liked) likes.add(currentTrack.src);
   else likes.delete(currentTrack.src);
-  localStorage.setItem("mmp-likes", JSON.stringify([...likes]));
+  storage.set("mmp-likes", JSON.stringify([...likes]));
   setLiked(liked);
 }
 
 function toggleTheme() {
   const root = document.documentElement;
   root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-  localStorage.setItem("mmp-theme", root.dataset.theme);
+  storage.set("mmp-theme", root.dataset.theme);
   document.querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", root.dataset.theme === "dark" ? "#0e1116" : "#e9eef3");
 }
@@ -579,23 +671,18 @@ function closeNowPlaying() {
 /* ------------------------------------------------------------------ init */
 
 async function init() {
-  const savedTheme = localStorage.getItem("mmp-theme");
+  const savedTheme = storage.get("mmp-theme");
   if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 
   try {
     const response = await fetch("./data.json");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    localTracks = data.map((t) => ({
-      title: t.track,
-      artist: t.artist,
-      cover: t.cover,
-      src: t.src,
-      duration: t.duration,
-      source: "local",
-    }));
+    if (!Array.isArray(data) || !data.length) throw new Error("empty playlist");
+    localTracks = data.map(toLocalTrack);
   } catch {
-    localTracks = [];
+    // file:// or blocked fetch: fall back to the embedded playlist copy.
+    localTracks = EMBEDDED_LOCAL_TRACKS.map(toLocalTrack);
   }
 
   queue = localTracks;
@@ -604,7 +691,7 @@ async function init() {
     loadTrack(queue[0]); // preload the first track, paused
     setStatus("");
   } else {
-    setStatus("Could not load the local playlist (data.json). Search still works.", { error: true });
+    setStatus("Could not load the local playlist. Search still works.", { error: true });
   }
   renderList();
   initMediaSessionHandlers();
