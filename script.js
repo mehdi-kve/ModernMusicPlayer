@@ -961,16 +961,50 @@ function renderLibrary() {
   savedAlbums.forEach((album, i) => els.libraryAlbums.append(albumCard(album, i)));
 }
 
+
+/* Persian names return zero results from the iTunes catalogue (Iranian
+   artists are registered in Latin script), so map famous names first. */
+const PERSIAN_ARTIST_ALIASES = {
+  "محسن یگانه": "Mohsen Yeganeh", "مهراد هیدن": "Mehrad Hidden",
+  "شادمهر عقیلی": "Shadmehr Aghili", "محسن چاوشی": "Mohsen Chavoshi",
+  "رضا صادقی": "Reza Sadeghi", "بابک جهانبخش": "Babak Jahanbakhsh",
+  "احسان خواجه امیری": "Ehsan Khajeh Amiri", "علی زند وکیلی": "Ali Zand Vakili",
+  "علیرضا قربانی": "Alireza Ghorbani", "همایون شجریان": "Homayoun Shajarian",
+  "محمدرضا شجریان": "Mohammad Reza Shajarian", "گوگوش": "Googoosh",
+  "داریوش": "Dariush", "ابی": "Ebi", "معین": "Moein", "هایده": "Hayedeh",
+  "مهستی": "Mahasti", "سیاوش قمیشی": "Siavash Ghomayshi",
+  "فرامرز اصلانی": "Faramarz Aslani", "کوروش یغمایی": "Kourosh Yaghmaei",
+  "رضا یزدانی": "Reza Yazdani", "مازیار فلاحی": "Maziar Fallahi",
+  "بهنام بانی": "Behnam Bani", "حمید هیراد": "Hamid Hiraad",
+  "راغب": "Ragheb", "گرشا رضایی": "Garsha Rezaei", "مهدی احمدوند": "Mehdi Ahmadvand",
+  "علی یاسینی": "Ali Yasini", "سینا درخشنده": "Sina Derakhshandeh",
+  "امیر تتلو": "Amir Tataloo", "یاس": "Yas", "هیچکس": "Hichkas",
+  "زدبازی": "Zedbazi", "سهراب ام جی": "Sohrab MJ", "پیشرو": "Pishro",
+  "بهزاد لیتو": "Behzad Leito", "سیجل": "Sijal", "عرفان": "Erfan",
+  "شایع": "Shayea", "پوریا پوتک": "Pooria Putak", "دورچی": "Dorcci",
+  "آرمین زارعی": "Armin Zarei", "ساسی": "Sasy", "تتلو": "Amir Tataloo",
+  "مهراد": "Mehrad Hidden", "یگانه": "Mohsen Yeganeh", "چاوشی": "Mohsen Chavoshi",
+  "شادمهر": "Shadmehr Aghili", "قمیشی": "Siavash Ghomayshi",
+};
+function normalizeSearchTerm(term) {
+  let out = term.trim();
+  for (const [fa, latin] of Object.entries(PERSIAN_ARTIST_ALIASES)) {
+    if (out.includes(fa)) out = out.split(fa).join(latin);
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ search */
 async function runSearch() {
-  const term = els.searchInput.value.trim();
+  const rawTerm = els.searchInput.value.trim();
+  const term = normalizeSearchTerm(rawTerm);
   const myRequest = ++requestId;
   if (!term) {
     els.searchResults.replaceChildren();
     setStatusEl(els.searchStatus, "Search the full catalogue — songs, albums and artists, including Iranian music. Catalogue songs play as 30-second previews; full tracks are marked FULL.");
     return;
   }
-  setStatusEl(els.searchStatus, `Searching for “${term}”…`);
+  setStatusEl(els.searchStatus, `Searching for “${rawTerm}”…`);
   els.searchResults.replaceChildren();
 
   const wantSongs = searchFilter === "all" || searchFilter === "songs";
@@ -998,7 +1032,7 @@ async function runSearch() {
   const anyFailed = [songRes, albumRes, artistRes].some((r) => r.status === "rejected");
   if (!songs.length && !albums.length && !artists.length && !fullTracks.length) {
     setStatusEl(els.searchStatus,
-      anyFailed ? offlineMessage() : `Nothing found for “${term}”. Try another song, album or artist.`,
+      anyFailed ? offlineMessage() : `Nothing found for “${rawTerm}”. Try another song, album or artist.`,
       { error: anyFailed, retry: anyFailed ? runSearch : null });
     return;
   }
