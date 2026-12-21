@@ -1,6 +1,7 @@
 /* Modern Music Player — service worker.
    Strategy:
-   - App shell (HTML/CSS/JS/manifest/data): network-first, cache fallback,
+   - App shell (HTML, hashed React JS/CSS in assets/, manifest, data):
+     network-first, cache fallback,
      so a fresh deploy is picked up immediately and nobody is stuck on an
      old version; the cache only serves when offline.
    - Images/icons: stale-while-revalidate.
@@ -8,14 +9,12 @@
      APIs) are never intercepted, so playback and Range requests behave
      exactly as they do without a service worker. */
 
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v4-react";
 const CACHE_NAME = `music-player-${CACHE_VERSION}`;
 
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css",
-  "./script.js",
   "./manifest.webmanifest",
   "./data.json",
   "./icons/logo.svg",
@@ -33,6 +32,12 @@ self.addEventListener("install", (event) => {
       )
       .then(() => self.skipWaiting())
   );
+});
+
+// The page asks a waiting worker to take over immediately so a fresh
+// deploy reaches Android/PWA users instead of sitting behind the old one.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

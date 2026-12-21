@@ -1,15 +1,43 @@
-## 🎵 Web App Music Player 
+## 🎵 Modern Music Player
 
-Responsive music player web application using Vanilla JS</br>
-The music player is a simple web application that allows users to play, pause, and stop music tracks. It is written in JavaScript without using any frameworks. The HTML code defines the structure of the player, the CSS code styles the player, and the JavaScript code adds functionality to the player.</br>
+A Spotify-style music player built with **React + Vite + TypeScript + Tailwind CSS**,
+using **shadcn/ui** copy-in components (Button, Card, Input, Badge, Skeleton, Avatar)
+in a purple glass Orbit-style theme with rhythmic playback animation.
 
-The player is designed to be simple and easy to use. It does not have any fancy features, but it is a good example of how to create a basic web application with JavaScript also
-It has a built-in dark mode feature that allows users to switch between a light and dark theme.</br>
+Live: https://music.orbitor.ir
 
-⚡ Note: for better result use Google Chrome browser.
+### Features
+- Home / Search / Library / Profile, album pages, artist pages, playlists, Liked Songs
+- Local profile with editable name/avatar (emoji or photo), stats, quick access and settings — no account, everything stays on the device
+- Playlists (create/rename/delete), saved albums, liked songs, device audio files (IndexedDB, offline)
+- Catalogue search (songs/albums/artists) via the iTunes Search API, including Persian→Latin
+  normalization for Iranian artists; catalogue songs play as 30-second previews (`30s` badge)
+- Full-length tracks via the Audius public API (`FULL` badge) plus 7 bundled local tracks
+- Mini player + full-screen Now Playing, Media Session (lock-screen controls), shuffle/repeat
+- Installable PWA with a purple Orbit-style logo; service worker forces fresh deploys
 
-#Shots
----
-![sc01](https://user-images.githubusercontent.com/90974198/235308801-f44320b4-e6d5-470e-9b76-e58d926a8560.PNG)
+### Develop
+```bash
+npm install
+npm run dev
+```
 
-![sc02](https://user-images.githubusercontent.com/90974198/235308813-3af492b6-60b9-43fd-9a85-dae8d15d1fe4.PNG)
+### Build & deploy (Cloudflare Pages)
+Cloudflare Pages serves this repo with an **empty build command** and the **repo root**
+as output, so the production build is committed at the root:
+
+```bash
+npm run build:pages   # vite build (entry: app.html) + copy dist -> index.html + assets/
+```
+
+Commit the result to `main` and Cloudflare Pages redeploys automatically.
+No dashboard build settings need to change. `_headers` keeps `sw.js`/`index.html`
+uncached so Android/PWA users always get the fresh version, while hashed
+`assets/*` are cached immutably.
+
+### Structure
+- `src/App.tsx` — app shell, views (Home/Search/Library/Profile/Album/Artist/Playlist/Liked), centralized player state
+- `src/components/player.tsx` — TrackRow, MiniPlayer, NowPlaying, cover fallback
+- `src/components/ui/` — shadcn/ui components
+- `src/lib/core.ts` — iTunes/Audius APIs, Persian normalization, storage, IndexedDB files
+- `app.html` — Vite entry template (root `index.html` is the built output)
