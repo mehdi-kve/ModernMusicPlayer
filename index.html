@@ -1,72 +1,114 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Music Player vr 1.1.0 </title>
-    <link rel="stylesheet" type="text/css" href="style.css">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@200&display=swap" rel="stylesheet">
-    <link rel="shortcut icon" href="#">
-    <script src="https://kit.fontawesome.com/aff1da9036.js" crossorigin="anonymous"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modern Music Player</title>
+  <meta name="description" content="A modern music player with local tracks and iTunes search previews.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="./img/toonel2.jpg">
 </head>
 <body>
-    <div class="container">
-        <div class="card-container">
-            <div class="sidebar">
-                <div class="sidebar-header"></div>
-                <div class="artist">
-                    <div class="artist-pic">
-                        <img class="artist-pic" src="./img/mehrad.PNG">
-                    </div>
-                    <div class="artist-name">
-                        <p>Mehrad Hidden</p>
-                        <div class="artistDetail">
-                            <p>3,600 Plays</p>
-                        </div>
-                    </div>
-                    <div id="dmode" class="darkmodebut">
-                        <i id="dmodeicon" class="fa fa-moon-o"></i>                    
-                    </div>
-                </div>
-                <div class="sidebar-body">
-                    <div class="track-list">
-                        <ul id="t-list">
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div class="trcontainer">
-                <div class="card" id="mymove">
-                    <div class="status">Now Playing</div>
-                    <div class="music-cover">
-                        <img id="trackimg" src="./img/toonel2.jpg">
-                    </div>
-                    <p id="trname">Ghale</p>
-                    <p id="arname">Mehrad Hidden</p>
-                    <div class="timeline">
-                        <div class="progressbar">
-                            <div id="bar" class="incbar"></div>
-                        </div>
-                    </div>
-                    <div class="player">
-                        <i class="fa-solid fa-repeat"></i>
-                        <i id="backward" class="fa-solid fa-backward-step"></i>
-                        <div id="playButt" class="play">
-                            <i id ="play" class="fa-solid fa-play" style="margin: 15px 18.5px;"></i>
-                        </div>
-                        <i id="forward" class="fa-solid fa-forward-step"></i>
-                        <i id="heart" class="fa-regular fa-heart"></i>
-                    </div>
-                </div>
-            </div>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <main class="app">
+    <!-- Playlist / search panel -->
+    <aside class="panel sidebar">
+      <header class="artist">
+        <img class="artist-avatar" src="./img/mehrad.PNG" alt="Mehrad Hidden">
+        <div class="artist-meta">
+          <h1>Mehrad Hidden</h1>
+          <p>3,600 plays</p>
         </div>
-    <div class="footer">
-        <p>Made With <i class="fa-solid fa-heart"></i> by M3hdi.kve</p>
-    </div>
-    </div>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle light / dark theme" title="Toggle theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path class="icon-moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+            <g class="icon-sun">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+            </g>
+          </svg>
+        </button>
+      </header>
+
+      <form id="searchForm" class="search" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input id="searchInput" type="search" placeholder="Search songs or artists…" autocomplete="off" aria-label="Search songs or artists">
+        <button id="searchClear" class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
+      </form>
+
+      <div class="list-head">
+        <h2 id="listTitle">My Playlist</h2>
+        <span id="listHint" class="list-hint"></span>
+      </div>
+
+      <p id="listStatus" class="list-status" role="status" aria-live="polite" hidden></p>
+      <ul id="trackList" class="track-list"></ul>
+    </aside>
+
+    <!-- Player panel -->
+    <section class="panel player-card" aria-label="Now playing">
+      <p class="status"><span class="status-dot" aria-hidden="true"></span>Now Playing</p>
+
+      <div class="cover-wrap">
+        <img id="cover" class="cover" src="./img/toonel2.jpg" alt="Track cover">
+      </div>
+
+      <h2 id="trackName" class="track-name">Ghale</h2>
+      <p id="artistName" class="artist-name">Mehrad Hidden</p>
+      <p id="sourceBadge" class="source-badge" hidden>30s preview · iTunes</p>
+
+      <div class="timeline">
+        <span id="currentTime" class="time">0:00</span>
+        <div id="progress" class="progress" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div id="progressFill" class="progress-fill"></div>
+          <div id="progressThumb" class="progress-thumb"></div>
+        </div>
+        <span id="totalTime" class="time">0:00</span>
+      </div>
+
+      <div class="controls">
+        <button id="repeatBtn" class="icon-btn" type="button" aria-label="Repeat track" aria-pressed="false" title="Repeat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+            <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+          </svg>
+        </button>
+
+        <button id="prevBtn" class="icon-btn control-btn" type="button" aria-label="Previous track" title="Previous">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 5h2v14H6zM20 5.5v13a.8.8 0 0 1-1.2.7L9.6 12.7a.8.8 0 0 1 0-1.4l9.2-6.5A.8.8 0 0 1 20 5.5Z"/>
+          </svg>
+        </button>
+
+        <button id="playBtn" class="play-btn" type="button" aria-label="Play" title="Play / Pause">
+          <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/>
+          </svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>
+          </svg>
+        </button>
+
+        <button id="nextBtn" class="icon-btn control-btn" type="button" aria-label="Next track" title="Next">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M16 5h2v14h-2zM4 5.5v13a.8.8 0 0 0 1.2.7l9.2-6.5a.8.8 0 0 0 0-1.4L5.2 4.8A.8.8 0 0 0 4 5.5Z"/>
+          </svg>
+        </button>
+
+        <button id="likeBtn" class="icon-btn" type="button" aria-label="Like track" aria-pressed="false" title="Like">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">Made with <span class="footer-heart" aria-hidden="true">&#10084;</span> by M3hdi.kve</footer>
+
+  <script src="script.js" defer></script>
 </body>
-<script type="module" src="script.js"></script>
 </html>
