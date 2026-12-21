@@ -4,61 +4,144 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Modern Music Player</title>
-  <meta name="description" content="A mobile-first music player: your local playlist, full-length tracks from Audius, and 30-second iTunes previews.">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="description" content="A Spotify-style music player: playlists, albums, artist pages, liked songs, full-length Audius tracks and 30-second iTunes previews.">
+  <meta name="theme-color" content="#0b0714">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Music Player">
+  <link rel="apple-touch-icon" href="img/toonel2.jpg">
   <link rel="stylesheet" href="style.css">
-  <link rel="icon" href="./img/toonel2.jpg">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 </head>
 <body>
-  <div class="backdrop" aria-hidden="true"></div>
+  <div class="backdrop" aria-hidden="true">
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+  </div>
 
   <main class="app">
-    <!-- Library / search -->
-    <section class="panel sidebar" aria-label="Music library">
+    <!-- Main column: home / search / library / detail views -->
+    <section class="panel sidebar" aria-label="Music">
       <header class="appbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
-          </span>
+          <img class="brand-mark" src="icons/logo.svg" alt="" aria-hidden="true">
           <div class="brand-meta">
             <h1>Music Player</h1>
-            <p id="brandSub">Your local playlist</p>
+            <p id="brandSub">Home</p>
           </div>
         </div>
-        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle light / dark theme" title="Toggle theme">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path class="icon-moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
-            <g class="icon-sun">
-              <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
-            </g>
-          </svg>
-        </button>
+        <div class="appbar-actions">
+          <button id="installBtn" class="install-btn" type="button" hidden aria-label="Install app" title="Install app">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/>
+            </svg>
+            <span>Install</span>
+          </button>
+          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle light / dark theme" title="Toggle theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path class="icon-moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+              <g class="icon-sun">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+              </g>
+            </svg>
+          </button>
+        </div>
       </header>
 
-      <form id="searchForm" class="search" role="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
-        </svg>
-        <input id="searchInput" type="search" placeholder="Search songs or artists…" autocomplete="off"
-               enterkeyhint="search" aria-label="Search songs or artists">
-        <button id="searchClear" class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
-      </form>
+      <p id="installHint" class="install-hint" role="status" hidden>
+        To install: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+      </p>
 
-      <!-- Source switch: local files / full-length Audius / 30s iTunes previews -->
-      <div class="source-tabs" role="tablist" aria-label="Music source">
-        <button class="source-tab" type="button" role="tab" data-source="local" aria-selected="true">My Playlist</button>
-        <button class="source-tab" type="button" role="tab" data-source="audius" aria-selected="false">Full · Audius</button>
-        <button class="source-tab" type="button" role="tab" data-source="itunes" aria-selected="false">Preview · iTunes</button>
+      <div class="views">
+        <!-- HOME -->
+        <div id="view-home" class="view is-active">
+          <div class="quick-grid">
+            <button class="quick-card liked-card" type="button" data-open="liked">
+              <span class="quick-icon heart" aria-hidden="true">&#10084;</span>
+              <span class="quick-meta"><strong>Liked Songs</strong><small id="likedCount">0 songs</small></span>
+            </button>
+            <button class="quick-card" type="button" data-open="local">
+              <span class="quick-icon" aria-hidden="true">&#9835;</span>
+              <span class="quick-meta"><strong>My Playlist</strong><small>7 local tracks · full</small></span>
+            </button>
+          </div>
+
+          <div class="section-head"><h2>Your Playlists</h2>
+            <button id="newPlaylistBtn" class="text-btn" type="button">+ New</button>
+          </div>
+          <div id="homePlaylists" class="card-row"></div>
+
+          <div class="section-head"><h2>Albums for You</h2><span class="section-note">iTunes catalogue</span></div>
+          <div id="homeAlbums" class="card-row"></div>
+
+          <div class="section-head"><h2>Trending · Full Tracks</h2><span class="section-note">Audius</span></div>
+          <p id="homeStatus" class="list-status" role="status" aria-live="polite" hidden></p>
+          <ul id="homeTracks" class="track-list flow"></ul>
+        </div>
+
+        <!-- SEARCH -->
+        <div id="view-search" class="view">
+          <form id="searchForm" class="search" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Search songs, albums, artists…" autocomplete="off"
+                   enterkeyhint="search" aria-label="Search songs, albums, artists">
+            <button id="searchClear" class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
+          </form>
+
+          <div class="chips" role="tablist" aria-label="Search filter">
+            <button class="chip" type="button" data-filter="all" aria-selected="true">All</button>
+            <button class="chip" type="button" data-filter="songs" aria-selected="false">Songs</button>
+            <button class="chip" type="button" data-filter="albums" aria-selected="false">Albums</button>
+            <button class="chip" type="button" data-filter="artists" aria-selected="false">Artists</button>
+          </div>
+
+          <p id="searchStatus" class="list-status" role="status" aria-live="polite">Search the full catalogue — songs, albums and artists, including Iranian music. Catalogue songs play as 30-second previews; full tracks are marked FULL.</p>
+          <div id="searchResults"></div>
+        </div>
+
+        <!-- LIBRARY -->
+        <div id="view-library" class="view">
+          <div class="section-head"><h2>Your Library</h2>
+            <button id="newPlaylistBtn2" class="text-btn" type="button">+ Playlist</button>
+          </div>
+          <div class="lib-list">
+            <button class="lib-row" type="button" data-open="liked">
+              <span class="lib-thumb liked-thumb" aria-hidden="true">&#10084;</span>
+              <span class="lib-meta"><strong>Liked Songs</strong><small id="likedCount2">0 songs</small></span>
+            </button>
+            <button class="lib-row" type="button" data-open="local">
+              <img class="lib-thumb" src="./img/toonel2.jpg" alt="">
+              <span class="lib-meta"><strong>My Playlist</strong><small>Local files · full tracks</small></span>
+            </button>
+            <button class="lib-row" type="button" data-open="files">
+              <span class="lib-thumb files-thumb" aria-hidden="true">&#128193;</span>
+              <span class="lib-meta"><strong>My Files</strong><small id="filesCount">Audio from this device</small></span>
+            </button>
+          </div>
+
+          <div class="section-head"><h2>Playlists</h2></div>
+          <div id="libraryPlaylists" class="lib-list"></div>
+
+          <div class="section-head"><h2>Saved Albums</h2></div>
+          <div id="libraryAlbums" class="card-row"></div>
+        </div>
+
+        <!-- DETAIL (album / artist / playlist / liked / local / files) -->
+        <div id="view-detail" class="view">
+          <button id="detailBack" class="back-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+            Back
+          </button>
+          <div id="detailHead"></div>
+          <div id="detailActions" class="detail-actions"></div>
+          <p id="detailStatus" class="list-status" role="status" aria-live="polite" hidden></p>
+          <div id="detailBody"></div>
+        </div>
       </div>
-
-      <div class="list-head">
-        <h2 id="listTitle">My Playlist</h2>
-        <span id="listHint" class="list-hint"></span>
-      </div>
-
-      <p id="listStatus" class="list-status" role="status" aria-live="polite" hidden></p>
-      <ul id="trackList" class="track-list"></ul>
     </section>
 
     <!-- Now playing: full-screen sheet on mobile, side panel on desktop -->
@@ -73,14 +156,21 @@
       </div>
 
       <div class="cover-wrap">
+        <span class="beat-ring ring-1" aria-hidden="true"></span>
+        <span class="beat-ring ring-2" aria-hidden="true"></span>
         <img id="cover" class="cover" src="./img/toonel2.jpg" alt="Track cover">
         <div id="bufferSpinner" class="buffer-spinner" hidden aria-hidden="true"></div>
       </div>
 
       <div class="np-meta">
         <h2 id="trackName" class="track-name">Ghale</h2>
-        <p id="artistName" class="artist-name">Mehrad Hidden</p>
+        <button id="artistName" class="artist-name" type="button">Mehrad Hidden</button>
         <p id="sourceBadge" class="source-badge">Local file · full track</p>
+      </div>
+
+      <div class="np-eq" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
       </div>
 
       <div class="timeline">
@@ -100,13 +190,11 @@
             <path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>
           </svg>
         </button>
-
         <button id="prevBtn" class="icon-btn control-btn" type="button" aria-label="Previous track" title="Previous">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M6 5h2v14H6zM20 5.5v13a.8.8 0 0 1-1.2.7L9.6 12.7a.8.8 0 0 1 0-1.4l9.2-6.5A.8.8 0 0 1 20 5.5Z"/>
           </svg>
         </button>
-
         <button id="playBtn" class="play-btn" type="button" aria-label="Play" title="Play / Pause">
           <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M8 5.14v13.72a1 1 0 0 0 1.52.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/>
@@ -115,13 +203,11 @@
             <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>
           </svg>
         </button>
-
         <button id="nextBtn" class="icon-btn control-btn" type="button" aria-label="Next track" title="Next">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M16 5h2v14h-2zM4 5.5v13a.8.8 0 0 0 1.2.7l9.2-6.5a.8.8 0 0 0 0-1.4L5.2 4.8A.8.8 0 0 0 4 5.5Z"/>
           </svg>
         </button>
-
         <button id="repeatBtn" class="icon-btn" type="button" aria-label="Repeat track" aria-pressed="false" title="Repeat one">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
@@ -138,12 +224,13 @@
           </svg>
           <span>Like</span>
         </button>
+        <button id="npAddBtn" class="like-btn" type="button">+ Playlist</button>
         <p class="np-queue" id="queueHint"></p>
       </div>
     </section>
   </main>
 
-  <!-- Mini player (mobile): tap to open Now Playing -->
+  <!-- Mini player (mobile) -->
   <div id="miniPlayer" class="mini-player" hidden>
     <div class="mini-progress"><div id="miniProgressFill" class="mini-progress-fill"></div></div>
     <button id="miniOpen" class="mini-main" type="button" aria-label="Open now playing">
@@ -152,7 +239,7 @@
         <span id="miniTitle" class="mini-title">Ghale</span>
         <span id="miniArtist" class="mini-artist">Mehrad Hidden</span>
       </span>
-      <span id="miniEq" class="eq" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span id="miniEq" class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
     </button>
     <button id="miniPlayBtn" class="mini-play" type="button" aria-label="Play">
       <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg>
@@ -163,15 +250,19 @@
     </button>
   </div>
 
-  <!-- Bottom navigation (mobile, thumb zone) -->
+  <!-- Bottom navigation (mobile) -->
   <nav class="bottom-nav" aria-label="Main">
-    <button class="nav-item is-active" type="button" data-nav="local">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
-      <span>Library</span>
+    <button class="nav-item is-active" type="button" data-nav="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+      <span>Home</span>
     </button>
     <button class="nav-item" type="button" data-nav="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <span>Search</span>
+    </button>
+    <button class="nav-item" type="button" data-nav="library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+      <span>Library</span>
     </button>
     <button class="nav-item" type="button" data-nav="playing">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
@@ -179,7 +270,19 @@
     </button>
   </nav>
 
-  <footer class="footer">Made with <span class="footer-heart" aria-hidden="true">&#10084;</span> by M3hdi.kve · Full tracks via Audius · Previews via iTunes</footer>
+  <!-- Track / playlist menu sheet -->
+  <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="Options" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h3 id="sheetTitle" class="sheet-title"></h3>
+    <div id="sheetBody" class="sheet-body"></div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <input id="fileInput" type="file" accept="audio/*" multiple hidden>
+
+  <footer class="footer">Made with <span class="footer-heart" aria-hidden="true">&#10084;</span> by M3hdi.kve · Full tracks via Audius · Catalogue &amp; 30s previews via iTunes</footer>
 
   <script src="script.js" defer></script>
 </body>
