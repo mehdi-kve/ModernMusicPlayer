@@ -36,7 +36,7 @@ body {
 }
 
 .backdrop { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
+.orb { position: absolute; border-radius: 50%; opacity: .5; } /* radial-gradient is already soft; a 70px filter blur repainted every frame on Android */
 .orb-a { width: 420px; height: 420px; left: -140px; top: -160px; background: radial-gradient(circle, rgba(139,92,246,.75), transparent 65%); animation: drift-a 16s ease-in-out infinite alternate; }
 .orb-b { width: 460px; height: 460px; right: -180px; bottom: -180px; background: radial-gradient(circle, rgba(217,70,239,.5), transparent 65%); animation: drift-b 20s ease-in-out infinite alternate; }
 .orb-c { width: 300px; height: 300px; right: 12%; top: 32%; background: radial-gradient(circle, rgba(99,102,241,.45), transparent 65%); animation: drift-a 24s ease-in-out infinite alternate-reverse; }
@@ -71,16 +71,15 @@ body {
 .cover-shimmer {
   background: linear-gradient(110deg, #6d28d9 30%, #d946ef 50%, #6d28d9 70%);
   background-size: 200% 100%;
-  animation: cover-shimmer 1.3s ease-in-out infinite;
 }
 @keyframes cover-shimmer { from { background-position: 120% 0; } to { background-position: -80% 0; } }
 
 .eq { display: flex; align-items: flex-end; gap: 2.5px; height: 16px; flex: none; }
-.eq span { width: 3px; border-radius: 2px; background: linear-gradient(180deg, #d946ef, #8b5cf6); animation: eq-bounce .8s ease-in-out infinite; }
+.eq span { width: 3px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, #d946ef, #8b5cf6); transform-origin: bottom; animation: eq-bounce .8s ease-in-out infinite; }
 .eq span:nth-child(2) { animation-delay: .18s; }
 .eq span:nth-child(3) { animation-delay: .36s; }
 .eq span:nth-child(4) { animation-delay: .54s; }
-@keyframes eq-bounce { 0%,100% { height: 5px; } 50% { height: 16px; } }
+@keyframes eq-bounce { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 
 /* Now Playing */
 .player-card {
@@ -108,9 +107,9 @@ body {
 
 .status-dot {
   width: 8px; height: 8px; border-radius: 50%; background: #8b5cf6;
-  box-shadow: 0 0 0 0 rgba(139,92,246,.55); animation: pulse 2s infinite;
+  animation: pulse 2s infinite;
 }
-@keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(139,92,246,0); } 100% { box-shadow: 0 0 0 0 rgba(139,92,246,0); } }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
 
 .cover-wrap {
   position: relative; margin-top: clamp(16px, 4vh, 36px);
@@ -143,10 +142,10 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .np-eq { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin: 18px 0 6px; opacity: .35; }
-.np-eq span { width: 4px; height: 6px; border-radius: 2px; background: linear-gradient(180deg, #d946ef, #8b5cf6); }
+ .np-eq span { width: 4px; height: 26px; transform-origin: bottom; transform: scaleY(.23); border-radius: 2px; background: linear-gradient(180deg, #d946ef, #8b5cf6); }
 .np-eq.on { opacity: 1; }
 .np-eq.on span { animation: np-eq-bounce .9s ease-in-out infinite; }
-@keyframes np-eq-bounce { 0%,100% { height: 6px; } 50% { height: 26px; } }
+@keyframes np-eq-bounce { 0%,100% { transform: scaleY(.23); } 50% { transform: scaleY(1); } }
 
 .progress {
   position: relative; height: 28px; display: flex; align-items: center; cursor: pointer;
@@ -238,6 +237,23 @@ body {
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* Android perf: backdrop-filter over a full-screen panel + animated
+   blurred orbs is the main jank source on mid-range phones. On mobile use
+   near-opaque surfaces and no backdrop blur; desktop keeps the glass. */
+@media (max-width: 1023px) {
+  .orb { animation: none !important; opacity: .38; }
+  .glass-panel { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(24,15,44,.72); }
+  [data-theme="light"] .glass-panel { background: rgba(255,255,255,.82); }
+  .mini-player, .bottom-nav { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(26,16,48,.96); }
+  [data-theme="light"] .mini-player, [data-theme="light"] .bottom-nav { background: rgba(255,255,255,.96); }
+  .sheet { backdrop-filter: none; -webkit-backdrop-filter: none; background: #1a1030; }
+  .sheet-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .cover-glow { filter: blur(34px) saturate(1.4); opacity: .3; }
+  .player-card.is-playing .cover-glow { opacity: .38; }
+  .playing-pulse { animation: none; }
+  .row-in { animation-duration: .22s; }
+}
+.row-in { content-visibility: auto; contain-intrinsic-size: auto 68px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -1,15 +1,15 @@
 /* Modern Music Player — service worker.
-   Strategy:
-   - App shell (HTML, hashed React JS/CSS in assets/, manifest, data):
-     network-first, cache fallback,
-     so a fresh deploy is picked up immediately and nobody is stuck on an
-     old version; the cache only serves when offline.
+   Strategy (v5, Android perf):
+   - Hashed assets (assets/app-*.js|css): cache-first. The hash changes on
+     every deploy, so cache-first can never serve a stale build — and
+     repeat opens skip the network entirely instead of re-downloading
+     ~370KB of JS/CSS on a slow connection.
+   - Navigations/HTML: network-first with a 2.5s timeout, cache fallback,
+     so a fresh deploy is picked up but a slow network never blocks boot.
    - Images/icons: stale-while-revalidate.
-   - Audio files and cross-origin requests (Audius / iTunes streams and
-     APIs) are never intercepted, so playback and Range requests behave
-     exactly as they do without a service worker. */
+   - Audio and cross-origin APIs/streams are never intercepted. */
 
-const CACHE_VERSION = "v4-react";
+const CACHE_VERSION = "v5-perf";
 const CACHE_NAME = `music-player-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -65,19 +65,25 @@ function isAudioRequest(request, url) {
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE_NAME);
-  try {
-    const response = await fetch(request);
-    if (response && response.ok) cache.put(request, response.clone());
-    return response;
-  } catch (error) {
-    const cached = await cache.match(request, { ignoreSearch: true });
-    if (cached) return cached;
-    if (request.mode === "navigate") {
-      const shell = await cache.match("./index.html");
-      if (shell) return shell;
-    }
-    throw error;
-  }
+  const cached = await cache.match(request, { ignoreSearch: true });
+  const network = fetch(request)
+    .then((response) => {
+      if (response && response.ok) cache.put(request, response.clone());
+      return response;
+    });
+  if (!cached) return network;
+  // Slow network must not block boot when we already have the shell.
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(cached), 2500));
+  return Promise.race([network.catch(() => cached), timeout]);
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.ok) cache.put(request, response.clone());
+  return response;
 }
 
 async function staleWhileRevalidate(request) {
@@ -110,6 +116,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigations, HTML/CSS/JS, manifest and data: freshest first.
+  // Hashed build assets are immutable: cache-first, zero network on
+  // repeat opens.
+  if (url.pathname.includes("/assets/")) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  // Navigations, HTML, manifest and data: freshest first, cache fallback.
   event.respondWith(networkFirst(request));
 });

@@ -14,6 +14,11 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    rollupOptions: { input: path.resolve("app.html") },
+    target: "es2018",
+    cssCodeSplit: false,
+    rollupOptions: {
+      input: path.resolve("app.html"),
+      output: { manualChunks: { vendor: ["react", "react-dom"] } },
+    },
   },
 });

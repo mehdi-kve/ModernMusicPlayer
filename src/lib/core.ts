@@ -21,6 +21,7 @@ export interface Album {
   artist: string;
   artistId?: string | null;
   cover: string;
+  coverSmall?: string;
   year?: string | null;
   trackCount?: number | null;
 }
@@ -40,7 +41,7 @@ export interface Profile {
 export const FALLBACK_COVER = "./img/toonel2.jpg";
 const AUDIUS_APP_NAME = "ModernMusicPlayer";
 const AUDIUS_FALLBACK_HOST = "https://discoveryprovider.audius.co";
-const FETCH_TIMEOUT_MS = 14000;
+const FETCH_TIMEOUT_MS = 9000;
 
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -98,23 +99,47 @@ export async function loadLocalTracks(): Promise<Track[]> {
   }
 }
 
+/* In-memory response cache + in-flight dedupe: repeat searches, home
+   revisits and artist/album back-navigation stop re-hitting slow APIs. */
+const jsonCache = new Map<string, { at: number; data: any }>();
+const jsonInflight = new Map<string, Promise<any>>();
+const JSON_CACHE_TTL_MS = 5 * 60 * 1000;
+
 async function fetchJson(url: string): Promise<any> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally { clearTimeout(timer); }
+  const hit = jsonCache.get(url);
+  if (hit && Date.now() - hit.at < JSON_CACHE_TTL_MS) return hit.data;
+  const pending = jsonInflight.get(url);
+  if (pending) return pending;
+  const request = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      jsonCache.set(url, { at: Date.now(), data });
+      return data;
+    } finally { clearTimeout(timer); jsonInflight.delete(url); }
+  })();
+  jsonInflight.set(url, request);
+  return request;
 }
 
 /* ------------------------------------------------------------------ Audius */
 let audiusHostPromise: Promise<string> | null = null;
 function audiusHost(): Promise<string> {
   if (!audiusHostPromise) {
-    audiusHostPromise = fetchJson("https://api.audius.co")
-      .then((d) => (Array.isArray(d.data) && d.data[0]) || AUDIUS_FALLBACK_HOST)
-      .catch(() => AUDIUS_FALLBACK_HOST);
+    let cached: string | null = null;
+    try { cached = window.sessionStorage.getItem("mmp-audius-host"); } catch { /* ignore */ }
+    audiusHostPromise = cached
+      ? Promise.resolve(cached)
+      : fetchJson("https://api.audius.co")
+          .then((d) => {
+            const host = (Array.isArray(d.data) && d.data[0]) || AUDIUS_FALLBACK_HOST;
+            try { window.sessionStorage.setItem("mmp-audius-host", host); } catch { /* ignore */ }
+            return host;
+          })
+          .catch(() => AUDIUS_FALLBACK_HOST);
   }
   return audiusHostPromise;
 }
@@ -162,6 +187,7 @@ export function itunesTrack(r: any): Track {
     album: r.collectionName || null,
     albumId: r.collectionId ? `itunes-album:${r.collectionId}` : null,
     cover: (r.artworkUrl100 || "").replace("100x100", "400x400") || FALLBACK_COVER,
+    coverSmall: r.artworkUrl100 || FALLBACK_COVER,
     src: r.previewUrl,
     duration: "0:30",
     source: "itunes",
@@ -175,6 +201,7 @@ export function itunesAlbum(r: any): Album {
     artist: r.artistName || "Unknown artist",
     artistId: r.artistId ? `itunes-artist:${r.artistId}` : null,
     cover: (r.artworkUrl100 || "").replace("100x100", "400x400") || FALLBACK_COVER,
+    coverSmall: (r.artworkUrl100 || "").replace("100x100", "200x200") || FALLBACK_COVER,
     year: r.releaseDate ? String(r.releaseDate).slice(0, 4) : null,
     trackCount: r.trackCount || null,
   };

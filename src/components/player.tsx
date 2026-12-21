@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   Heart, ListPlus, MoreHorizontal, Pause, Play, Repeat, Shuffle,
   SkipBack, SkipForward, ChevronDown,
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * remote cover is pending, bundled local cover on error. Keyed by src in
  * Now Playing so the previous track's cover can never linger.
  */
-export function Cover({
+export const Cover = memo(function Cover({
   src, alt = "", className, eager = false,
 }: { src?: string; alt?: string; className?: string; eager?: boolean }) {
   const target = src || FALLBACK_COVER;
@@ -37,7 +37,7 @@ export function Cover({
       )}
     />
   );
-}
+});
 
 export function TrackSkeletonRows({ count = 5 }: { count?: number }) {
   return (
@@ -62,7 +62,7 @@ function badgeFor(track: Track): ["FULL" | "30s", "full" | "preview" | "local"] 
   return ["FULL", "local"];
 }
 
-export function TrackRow({
+export const TrackRow = memo(function TrackRow({
   track, index, isCurrent, isPlaying, showAlbum, onPlay, onMenu,
 }: {
   track: Track;
@@ -74,11 +74,13 @@ export function TrackRow({
   onMenu: () => void;
 }) {
   const [badgeText, badgeVariant] = badgeFor(track);
+  const handlers = useRef({ onPlay, onMenu });
+  handlers.current = { onPlay, onMenu };
   return (
     <div className="flex items-center row-in" style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}>
       <button
         type="button"
-        onClick={onPlay}
+        onClick={() => handlers.current.onPlay()}
         aria-label={`Play ${track.title} by ${track.artist}`}
         className={cn(
           "flex flex-1 min-w-0 items-center gap-3 rounded-2xl px-2.5 py-2 min-h-[68px] text-left transition-colors hover:bg-white/6 active:scale-[.985]",
@@ -105,7 +107,7 @@ export function TrackRow({
       </button>
       <button
         type="button"
-        onClick={onMenu}
+        onClick={() => handlers.current.onMenu()}
         aria-label={`Options for ${track.title}`}
         className="shrink-0 size-10 rounded-full opacity-60 hover:opacity-100 hover:bg-white/6 flex items-center justify-center"
       >
@@ -113,7 +115,9 @@ export function TrackRow({
       </button>
     </div>
   );
-}
+}, (a, b) =>
+  a.track === b.track && a.index === b.index && a.isCurrent === b.isCurrent &&
+  a.isPlaying === b.isPlaying && a.showAlbum === b.showAlbum);
 
 export interface PlayerState {
   current: Track | null;

@@ -42,7 +42,7 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   if (!audioRef.current) {
     audioRef.current = new Audio();
-    audioRef.current.preload = "metadata";
+    audioRef.current.preload = "none";
   }
   const audio = audioRef.current;
 
@@ -98,6 +98,7 @@ export default function App() {
 
   const loadTrack = useCallback((track: Track) => {
     setCurrent(track);
+    audio.preload = "auto";
     audio.src = track.src;
     setProgress(0);
     setCurrentTime("0:00");
@@ -119,10 +120,12 @@ export default function App() {
   }, [audio]);
 
   const togglePlay = useCallback(() => {
-    if (!stateRef.current.current) return;
+    const cur = stateRef.current.current;
+    if (!cur) return;
+    if (!audio.src) { loadTrack(cur); void startPlayback(); return; }
     if (audio.paused) void startPlayback();
     else audio.pause();
-  }, [audio, startPlayback]);
+  }, [audio, loadTrack, startPlayback]);
 
   const playFromList = useCallback((tracks: Track[], index: number) => {
     let track = tracks[index];
@@ -159,9 +162,15 @@ export default function App() {
     const onPlaying = () => setIsBuffering(false);
     const onEnded = () => { if (!audio.loop) stepTrack(1); };
     const onMeta = () => setTotalTime(formatTime(audio.duration));
+    let lastUi = 0; let lastPos = 0;
     const onTime = () => {
+      const now = performance.now();
+      if (now - lastUi < 500) return; // timeupdate fires ~4x/s; rerendering the whole app each time janks Android
+      lastUi = now;
       setCurrentTime(formatTime(audio.currentTime));
       if (audio.duration) setProgress((audio.currentTime / audio.duration) * 100);
+      if (now - lastPos < 5000) return;
+      lastPos = now;
       if ("mediaSession" in navigator && navigator.mediaSession.setPositionState &&
           Number.isFinite(audio.duration) && audio.duration > 0) {
         try {
@@ -173,9 +182,18 @@ export default function App() {
       }
     };
     const onError = () => {
-      if (!audio.src || !stateRef.current.current) return;
+      const cur = stateRef.current.current;
+      if (!audio.src || !cur) return;
+      // Audius discovery hosts rotate; retry the stream once via the
+      // stable fallback host before giving up.
+      if (cur.source === "audius" && !audio.src.includes("discoveryprovider.audius.co")) {
+        const id = cur.id.replace("audius:", "");
+        audio.src = `https://discoveryprovider.audius.co/v1/tracks/${id}/stream?app_name=ModernMusicPlayer`;
+        void startPlayback();
+        return;
+      }
       setIsBuffering(false); setIsPlaying(false);
-      toast(`“${stateRef.current.current.title}” could not be streamed`);
+      toast(`“${cur.title}” could not be streamed`);
     };
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
@@ -213,6 +231,22 @@ export default function App() {
     }
   }, [isPlaying]);
 
+  const preloadRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    if (!isPlaying || !current || queue.length < 2) return;
+    const conn = (navigator as any).connection;
+    if (conn?.saveData || /2g/.test(conn?.effectiveType || "")) return;
+    const i = queue.findIndex((t) => t.id === current.id);
+    const next = queue[(i + 1) % queue.length];
+    if (!next || next.id === current.id || !next.src) return;
+    const t = window.setTimeout(() => {
+      if (!preloadRef.current) { preloadRef.current = new Audio(); preloadRef.current.preload = "metadata"; }
+      if (preloadRef.current.src !== next.src) preloadRef.current.src = next.src;
+      if (next.cover) { const img = new Image(); img.referrerPolicy = "no-referrer"; img.src = next.cover; }
+    }, 4000); // let the current track buffer first
+    return () => window.clearTimeout(t);
+  }, [isPlaying, current, queue]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setNpOpen(false); setSheet(null); }
@@ -238,7 +272,7 @@ export default function App() {
         setLikedTracks((prev) => prev.length ? prev : tracks.filter((t) => oldLikes.includes(t.src)));
       }
       setQueue(tracks);
-      if (tracks.length) loadTrack(tracks[0]);
+      if (tracks.length) { setCurrent(tracks[0]); setTotalTime(tracks[0].duration || "0:00"); }
     })();
     (async () => {
       try {
@@ -272,8 +306,8 @@ export default function App() {
   }, []);
 
   /* ---------------------------------------------------------------- home */
-  const [homeAlbums, setHomeAlbums] = useState<Album[] | null>(null);
-  const [trending, setTrending] = useState<Track[] | null>(null);
+  const [homeAlbums, setHomeAlbums] = useState<Album[] | null>(() => loadJson<Album[] | null>("mmp-home-albums", null));
+  const [trending, setTrending] = useState<Track[] | null>(() => loadJson<Track[] | null>("mmp-home-trending", null));
   const [homeError, setHomeError] = useState<string | null>(null);
   const homeLoadedRef = useRef(false);
 
@@ -292,15 +326,16 @@ export default function App() {
           if (seen.has(a.id)) return false;
           seen.add(a.id); return true;
         }).slice(0, 14);
-        setHomeAlbums(albums);
+        setHomeAlbums(albums); saveJson("mmp-home-albums", albums);
       } catch { setHomeAlbums([]); }
     })();
     const loadTrending = (async () => {
       try {
-        setTrending(await audiusTracks("trending", { limit: "15" }));
+        const fresh = await audiusTracks("trending", { limit: "15" });
+        setTrending(fresh); saveJson("mmp-home-trending", fresh);
       } catch {
         homeLoadedRef.current = false;
-        setTrending([]);
+        setTrending((prev) => prev ?? []);
         setHomeError(offlineMessage());
       }
     })();
@@ -335,7 +370,7 @@ export default function App() {
       wantSongs ? itunesSearch(term, "song") : Promise.resolve([]),
       wantAlbums ? itunesSearch(term, "album", 14) : Promise.resolve([]),
       wantArtists ? itunesSearch(term, "musicArtist", 10) : Promise.resolve([]),
-      wantSongs ? audiusTracks("search", { query: term, limit: "10" }) : Promise.resolve([]),
+      wantSongs ? audiusTracks("search", { query: term, limit: "15" }) : Promise.resolve([]),
     ]);
     if (seq !== searchSeq.current) return;
     const songs = songRes.status === "fulfilled"
@@ -360,7 +395,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void runSearch(query, filter), 450);
+    const timer = window.setTimeout(() => void runSearch(query, filter), 300);
     return () => window.clearTimeout(timer);
   }, [query, filter, runSearch]);
 
@@ -680,7 +715,7 @@ export default function App() {
     <button key={album.id} type="button" onClick={() => navigate({ kind: "album", album })}
       className="row-in shrink-0 w-[138px] snap-start text-left" style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}>
       <Card className="p-3 rounded-[18px] transition-transform hover:-translate-y-0.5 active:scale-95">
-        <Cover src={album.cover} className="w-full aspect-square rounded-[13px] shadow-lg" />
+        <Cover src={album.coverSmall || album.cover} className="w-full aspect-square rounded-[13px] shadow-lg" />
         <strong className="block mt-2.5 text-[13.5px] truncate">{album.title}</strong>
         <small className="block mt-0.5 text-xs opacity-60 truncate">
           {album.year ? `${album.artist} · ${album.year}` : album.artist}
@@ -1005,7 +1040,7 @@ export default function App() {
           <button key={f} type="button" role="tab" aria-selected={filter === f}
             onClick={() => setFilter(f)}
             className={cn(
-              "shrink-0 min-h-[38px] px-4 rounded-full text-[13.5px] font-semibold capitalize border backdrop-blur-md transition-all active:scale-95",
+              "shrink-0 min-h-[38px] px-4 rounded-full text-[13.5px] font-semibold capitalize border transition-transform active:scale-95",
               filter === f
                 ? "text-white border-transparent bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg"
                 : "opacity-65 border-violet-200/15 bg-white/6"
@@ -1156,7 +1191,7 @@ export default function App() {
                 <button key={emoji} type="button" aria-label={`Use avatar ${emoji}`}
                   onClick={() => setProfile((p) => ({ ...p, avatar: emoji }))}
                   className={cn(
-                    "size-11 rounded-full text-xl flex items-center justify-center border backdrop-blur-md transition-all active:scale-90",
+                    "size-11 rounded-full text-xl flex items-center justify-center border transition-transform active:scale-90",
                     profile.avatar === emoji ? "border-fuchsia-400 bg-violet-500/30" : "border-violet-200/15 bg-white/6"
                   )}>
                   {emoji}
@@ -1345,7 +1380,7 @@ export default function App() {
             {navItems.map(({ key, label, icon: Icon }) => (
               <button key={key} type="button" onClick={() => navigate({ kind: key } as Route)}
                 className={cn(
-                  "flex items-center gap-2 h-10 px-4 rounded-full text-sm font-semibold border backdrop-blur-md transition-all active:scale-95",
+                  "flex items-center gap-2 h-10 px-4 rounded-full text-sm font-semibold border transition-transform active:scale-95",
                   activeNav === key
                     ? "text-white border-transparent bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg"
                     : "opacity-70 border-violet-200/15 bg-white/6 hover:opacity-100"
